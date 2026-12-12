@@ -1,0 +1,110 @@
+{
+  "company": {
+    "name": "TruCut Precision Tools Pvt Ltd.,",
+    "address": "DP-19, Sidco Industrial Estate, Katoor,Thirumullaivoyal,Chennai - 600 062. India.",
+    "contact": "Phone:7397723119,7397771855. Email: sales@trucut-tool.com",
+    "quotePrefix": "TPT/2026-27//"
+  },
+  "customers": [
+    {
+      "name": "NARSINGH ENTERPRISES",
+      "contact": "Mr. MUKESH",
+      "address": "MISHRI BHAWAN, MEHTAB SINGH KA NOHRA,\nALWAR-301 001\nRAJASTHAN",
+      "phone": "919928028009",
+      "gstin": "33AAECT5544K1Z6"
+    },
+    {
+      "name": "Best cast",
+      "contact": "",
+      "address": "Chennai, Tamil Nadu",
+      "phone": "",
+      "gstin": ""
+    },
+    {
+      "name": "Shonaj Marketing",
+      "contact": "",
+      "address": "Chennai, Tamil Nadu",
+      "phone": "",
+      "gstin": ""
+    }
+  ],
+  "items": [
+    {
+      "code": "230-1020",
+      "spec": "10.2*43*89*10.2SH[230-1020]",
+      "desc": "Solid Carbide Drill",
+      "hsn": "82075000",
+      "grade": "YL10.2",
+      "dia": 10.3,
+      "oal": 89,
+      "coating": "Uncoated",
+      "xTimes": 1.9,
+      "fixedPrice": 4631
+    },
+    {
+      "code": "203P-1050",
+      "spec": "10.5*55*102*12SH[203P-1050]",
+      "desc": "Solid Carbide Drill",
+      "hsn": "82075000",
+      "grade": "YL10.2",
+      "dia": 12.3,
+      "oal": 102,
+      "coating": "Uncoated",
+      "xTimes": 1.55,
+      "fixedPrice": 5731
+    },
+    {
+      "code": "104ELF-0800",
+      "spec": "8*38*100*8SH[104ELF-0800]",
+      "desc": "40-HRC Flat Endmill",
+      "hsn": "82077010",
+      "grade": "YL10.2",
+      "dia": 8.3,
+      "oal": 100,
+      "coating": "Alcrona",
+      "xTimes": 1.45,
+      "fixedPrice": 2241
+    },
+    {
+      "code": "124RCS-0800",
+      "spec": "124RCS-0800 (8*20*60*8SH)",
+      "desc": "Solid Carbide Endmill",
+      "hsn": "82077010",
+      "grade": "GU20",
+      "dia": 8.3,
+      "oal": 60,
+      "coating": "Alcrona",
+      "xTimes": 1.35,
+      "fixedPrice": 1285
+    },
+    {
+      "code": "124RCS-1600",
+      "spec": "124RCS-1600 (16*40*100*16SH)",
+      "desc": "Solid Carbide Endmill",
+      "hsn": "82077010",
+      "grade": "GU20",
+      "dia": 16.3,
+      "oal": 100,
+      "coating": "Alcrona",
+      "xTimes": 1.35,
+      "fixedPrice": 7750
+    }
+  ],
+  "rmRates": [
+    { "id": "YL10.2_8.3", "grade": "YL10.2", "dia": 8.3, "rate330": 4500 },
+    { "id": "YL10.2_10.3", "grade": "YL10.2", "dia": 10.3, "rate330": 7300 },
+    { "id": "YL10.2_11.3", "grade": "YL10.2", "dia": 11.3, "rate330": 8770 },
+    { "id": "YL10.2_12.3", "grade": "YL10.2", "dia": 12.3, "rate330": 11090 },
+    { "id": "YL10.2_13.3", "grade": "YL10.2", "dia": 13.3, "rate330": 12780 },
+    { "id": "YL10.2_14.3", "grade": "YL10.2", "dia": 14.3, "rate330": 14742 },
+    { "id": "YL10.2_16.3", "grade": "YL10.2", "dia": 16.3, "rate330": 18363 },
+    { "id": "GU20_8.3", "grade": "GU20", "dia": 8.3, "rate330": 4346 },
+    { "id": "GU20_16.3", "grade": "GU20", "dia": 16.3, "rate330": 16568 }
+  ],
+  "coatingRates": [
+    { "id": "Alcrona_8.3", "coating": "Alcrona", "dia": 8.3, "cost": 83 },
+    { "id": "Alcrona_10.3", "coating": "Alcrona", "dia": 10.3, "cost": 110 },
+    { "id": "Alcrona_12.3", "coating": "Alcrona", "dia": 12.3, "cost": 145 },
+    { "id": "Alcrona_16.3", "coating": "Alcrona", "dia": 16.3, "cost": 231 }
+  ]
+}

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TruQuote</title>
+<link rel="icon" type="image/png" href="logo.png">
+<style>
+  :root { --primary: #0f294a; --accent: #e6a817; --bg: #f1f5f9; --card: #ffffff; --border: #cbd5e1; --text: #1e293b; }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+
+  .navbar { background: var(--primary); color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+  .brand { font-size: 20px; font-weight: 800; letter-spacing: 0.3px; display: flex; align-items: center; gap: 12px; }
+  .brand-logo-wrap { background: #ffffff; padding: 4px 10px; border-radius: 6px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .brand-logo { height: 32px; width: auto; display: block; object-fit: contain; }
+  .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav-btn { background: rgba(255,255,255,0.12); color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .nav-btn.active { background: var(--accent); color: #000; }
+
+  .container { max-width: 1360px; margin: 20px auto; padding: 0 16px; }
+  .tab-section { display: none; }
+  .tab-section.active { display: block; }
+  .card { background: var(--card); border-radius: 8px; padding: 20px; margin-bottom: 18px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .card-title { font-size: 15px; font-weight: 700; color: var(--primary); margin: 0 0 14px 0; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; }
+  label { font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 4px; text-transform: uppercase; }
+  input, select, textarea { padding: 8px 10px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; background: #fff; }
+  input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(15,41,74,0.1); }
+  input[readonly] { background: #f8fafc; color: #334155; font-weight: 600; }
+
+  .table-wrap { overflow-x: auto; }
+  table.data-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.data-tbl th { background: #f8fafc; color: #334155; font-weight: 700; padding: 8px 6px; border: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  table.data-tbl td { padding: 6px; border: 1px solid var(--border); vertical-align: middle; }
+  table.data-tbl input, table.data-tbl select { padding: 5px 6px; font-size: 12px; width: 100%; }
+  .num { text-align: right; }
+
+  .btn { padding: 8px 14px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 4px; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-success { background: #16a34a; color: #fff; }
+  .btn-warning { background: var(--accent); color: #000; }
+  .btn-danger { background: #dc2626; color: #fff; }
+  .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+
+  .summary-bar { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; padding: 14px 18px; border-radius: 6px; border: 1px solid var(--border); margin-top: 14px; }
+
+  /* A4 PRINT LAYOUT (Matches quotation_077.pdf) */
+  #printArea { display: none; }
+  @media print {
+    body { background: #fff; }
+    .navbar, .container, .no-print { display: none !important; }
+    #printArea { display: block !important; width: 100%; max-width: 210mm; margin: 0 auto; padding: 6mm 8mm; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; }
+    img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @page { size: A4 portrait; margin: 6mm; }
+  }
+
+  .q-header { display: flex; align-items: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 10px; }
+  .q-logo-img { height: 58px; width: auto; max-width: 170px; object-fit: contain; margin-right: 16px; flex-shrink: 0; }
+  .q-company { text-align: center; flex: 1; }
+  .q-company h1 { margin: 0; font-size: 18px; color: #0f294a; font-weight: 800; }
+  .q-company p { margin: 2px 0; font-size: 11px; font-weight: 600; }
+  .q-title { text-align: center; font-size: 15px; font-weight: 800; text-decoration: underline; margin: 8px 0 12px 0; }
+
+  .q-meta-grid { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .q-to { width: 54%; line-height: 1.4; white-space: pre-line; }
+  .q-details { width: 44%; text-align: right; line-height: 1.55; }
+  .q-enquiry { margin: 8px 0 12px 0; line-height: 1.45; }
+  .q-enquiry table td { padding: 1px 8px 1px 0; }
+
+  table.q-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
+  table.q-table th { background: #d9d9d9 !important; -webkit-print-color-adjust: exact; border: 1px solid #000; padding: 6px; text-align: center; font-weight: 700; }
+  table.q-table td { border: 1px solid #000; padding: 6px; vertical-align: top; }
+  .q-totals-wrap { display: flex; justify-content: flex-end; margin-top: 10px; }
+  table.q-tot-box { border-collapse: collapse; width: 320px; font-size: 11.5px; }
+  table.q-tot-box td { border: 1px solid #000; padding: 5px 8px; font-weight: 700; }
+  .q-grand-bar { border: 1px solid #000; padding: 6px 8px; margin-top: 8px; display: flex; justify-content: space-between; font-weight: 800; font-size: 12px; }
+  .q-words { margin-top: 8px; line-height: 1.45; }
+  .q-sign { text-align: right; margin-top: 42px; font-weight: 700; }
+  .q-terms { margin-top: 18px; font-size: 11px; line-height: 1.45; }
+  .q-footer { text-align: center; margin-top: 24px; font-size: 10.5px; color: #333; border-top: 1px solid #ccc; padding-top: 6px; }
+
+  /* RICH TOAST & MODAL SYSTEM */
+  #toastContainer { position: fixed; top: 18px; right: 18px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; max-width: 380px; width: calc(100% - 36px); pointer-events: none; }
+  .ui-toast { pointer-events: auto; position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 12px; background: #ffffff; color: #0f172a; border-radius: 10px; padding: 13px 14px; box-shadow: 0 12px 30px rgba(15, 41, 74, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08); border-left: 4px solid var(--primary); animation: toastIn 0.22s cubic-bezier(0.21, 1.02, 0.73, 1) forwards; }
+  .ui-toast.toast-hide { animation: toastOut 0.2s ease forwards; }
+  .ui-toast.toast-success { border-left-color: #16a34a; }
+  .ui-toast.toast-error { border-left-color: #dc2626; }
+  .ui-toast.toast-warning { border-left-color: #d97706; }
+  .ui-toast.toast-info { border-left-color: #2563eb; }
+  .ui-toast-icon { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 13px; font-weight: 800; margin-top: 1px; }
+  .toast-success .ui-toast-icon { background: #dcfce7; color: #15803d; }
+  .toast-error .ui-toast-icon { background: #fee2e2; color: #b91c1c; }
+  .toast-warning .ui-toast-icon { background: #fef3c7; color: #b45309; }
+  .toast-info .ui-toast-icon { background: #dbeafe; color: #1d4ed8; }
+  .ui-toast-body { flex: 1; min-width: 0; }
+  .ui-toast-title { font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 2px; }
+  .ui-toast-msg { font-size: 12.5px; color: #475569; line-height: 1.4; white-space: pre-line; word-break: break-word; }
+  .ui-toast-close { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }
+  .ui-toast-close:hover { color: #334155; }
+  .ui-toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; transform-origin: left; animation: toastBar linear forwards; opacity: 0.7; }
+  .toast-success .ui-toast-bar { background: #16a34a; }
+  .toast-error .ui-toast-bar { background: #dc2626; }
+  .toast-warning .ui-toast-bar { background: #d97706; }
+  .toast-info .ui-toast-bar { background: #2563eb; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(24px) scale(0.96); } to { opacity: 1; transform: translateX(0) scale(1); } }
+  @keyframes toastOut { from { opacity: 1; transform: translateX(0) scale(1); } to { opacity: 0; transform: translateX(24px) scale(0.96); } }
+  @keyframes toastBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+  #confirmOverlay { position: fixed; inset: 0; z-index: 10000; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #confirmOverlay[hidden] { display: none !important; }
+  .ui-modal { background: #fff; border-radius: 12px; width: 100%; max-width: 430px; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25); border: 1px solid #e2e8f0; overflow: hidden; animation: modalIn 0.16s ease-out; }
+  @keyframes modalIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+  .ui-modal-head { padding: 16px 20px 10px; display: flex; align-items: center; gap: 10px; }
+  .ui-modal-badge { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; flex-shrink: 0; background: #fee2e2; color: #dc2626; }
+  .ui-modal-badge.is-info { background: #dbeafe; color: #1d4ed8; }
+  .ui-modal-title { font-size: 16px; font-weight: 700; color: #0f172a; margin: 0; }
+  .ui-modal-body { padding: 0 20px 18px 64px; font-size: 13.5px; color: #475569; line-height: 1.5; white-space: pre-line; }
+  .ui-modal-foot { padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; }
+</style>
+</head>
+<body>
+
+<div class="navbar no-print">
+  <div class="brand">
+    <div class="brand-logo-wrap"><img src="logo.png" alt="TruCut Logo" class="brand-logo"></div>
+    <span>TruQuote</span>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-btn active" onclick="switchTab('builder', this)">1. Create / Edit Quote</button>
+    <button class="nav-btn" onclick="switchTab('history', this)">2. Saved Quotations</button>
+    <button class="nav-btn" onclick="switchTab('crud', this)">3. Settings</button>
+  </div>
+</div>
+
+<div class="container no-print">
+
+  <!-- TAB 1: QUOTE BUILDER -->
+  <div id="tab-builder" class="tab-section active">
+    <div class="card">
+      <div class="card-title">
+        <span>Customer & Quotation Header</span>
+        <button class="btn btn-outline" onclick="resetQuoteForm()">+ New Blank Quote</button>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:12px;">
+        <div class="form-group">
+          <label>Select Saved Customer</label>
+          <select id="custSelect" onchange="onSelectCustomer()"><option value="">-- Type New or Select --</option></select>
+        </div>
+        <div class="form-group">
+          <label>Customer Name *</label>
+          <input type="text" id="custName" placeholder="e.g. NARSINGH ENTERPRISES">
+        </div>
+        <div class="form-group">
+          <label>Contact Person</label>
+          <input type="text" id="custContact" placeholder="e.g. Mr. MUKESH">
+        </div>
+        <div class="form-group">
+          <label>GSTIN</label>
+          <input type="text" id="custGstin" placeholder="e.g. 33AAECT5544K1Z6">
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:12px;">
+        <div class="form-group" style="grid-column: span 2;">
+          <label>Customer Address</label>
+          <input type="text" id="custAddress" placeholder="Street, City, State - PIN">
+        </div>
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input type="text" id="custPhone" placeholder="e.g. 919928028009">
+        </div>
+        <div class="form-group">
+          <label>Quotation Number *</label>
+          <input type="text" id="quoteNo" value="TPT/2026-27//078">
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="form-group">
+          <label>Quote Date</label>
+          <input type="date" id="quoteDate">
+        </div>
+        <div class="form-group">
+          <label>Valid Until</label>
+          <input type="date" id="validUntil">
+        </div>
+        <div class="form-group">
+          <label>Enquiry Ref & Date</label>
+          <div style="display:flex; gap:6px;">
+            <select id="enqRef" style="width:45%;">
+              <option value="BY MAIL">BY MAIL</option>
+              <option value="BY PHONE">BY PHONE</option>
+              <option value="DIRECT">DIRECT</option>
+            </select>
+            <input type="date" id="enqDate" style="width:55%;">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Dispatch / Payment / Delivery</label>
+          <div style="display:flex; gap:4px;">
+            <input type="text" id="dispatchMode" value="By Courier" style="width:33%;">
+            <input type="text" id="paymentTerms" value="Immediate" style="width:33%;">
+            <input type="text" id="deliveryPeriod" value="1 Week" style="width:34%;">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Quotation Line Items & Costing Engine</span>
+        <button class="btn btn-primary" onclick="addQuoteRow()">+ Add Item Row</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-tbl">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th style="min-width:150px;">Master Item</th>
+              <th style="min-width:150px;">Print Spec</th>
+              <th style="min-width:130px;">Description</th>
+              <th style="min-width:92px;">HSN</th>
+              <th style="min-width:95px;">Grade</th>
+              <th style="min-width:72px;">Dia</th>
+              <th style="min-width:68px;">OAL</th>
+              <th style="min-width:108px;">Coating</th>
+              <th style="min-width:72px;">X-Factor</th>
+              <th style="min-width:80px;">Calc Rate</th>
+              <th style="min-width:65px;">Qty</th>
+              <th style="min-width:85px;">Unit Price</th>
+              <th style="min-width:85px;">Disc. Price</th>
+              <th style="min-width:100px;">Line Total</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="quoteItemsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="summary-bar">
+        <div>
+          <div style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase;">Amount in Words</div>
+          <div id="wordsPreview" style="font-weight:700; color:#0f294a; margin-top:2px;">Zero Only</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div style="text-align:right;">
+            <div style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase;">Grand Total</div>
+            <div id="grandTotalPreview" style="font-size:20px; font-weight:800; color:#0f294a;">Rs. 0.00</div>
+          </div>
+          <button class="btn btn-outline" onclick="saveQuote(false)">Save Quote</button>
+          <button class="btn btn-success" onclick="saveQuote(true)">Save & Print PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: SAVED QUOTATIONS -->
+  <div id="tab-history" class="tab-section">
+    <div class="card">
+      <div class="card-title">
+        <span>Saved Quotations Archive</span>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="searchQuote" placeholder="Search quote no or customer..." oninput="renderHistoryTable()" style="width:240px;">
+          <button class="btn btn-outline" onclick="removeDuplicateQuotes()">Clean Duplicates</button>
+          <button class="btn btn-success" onclick="exportQuotesCSV()">Export CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-tbl">
+          <thead>
+            <tr>
+              <th>Quotation No</th>
+              <th>Date</th>
+              <th>Customer</th>
+              <th class="num">Items</th>
+              <th class="num">Total Amount</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SETTINGS -->
+  <div id="tab-crud" class="tab-section">
+    <!-- ITEMS CRUD -->
+    <div class="card">
+      <div class="card-title">
+        <span>Master Items Catalog</span>
+        <input type="text" id="searchMasterItem" placeholder="Filter by code, spec, grade..." oninput="renderMasterItemsTable()" style="width:240px;">
+      </div>
+      <div class="grid-5" style="margin-bottom:12px;">
+        <div class="form-group"><label>Item Code *</label><input type="text" id="crudItemCode" placeholder="e.g. 230-1020"></div>
+        <div class="form-group"><label>Print Spec *</label><input type="text" id="crudItemSpec" placeholder="e.g. 10.2*43*89*10.2SH"></div>
+        <div class="form-group"><label>Description</label><input type="text" id="crudItemDesc" placeholder="Solid Carbide Drill"></div>
+        <div class="form-group"><label>HSN Code</label><input type="text" id="crudItemHsn" value="82075000"></div>
+        <div class="form-group"><label>Grade</label><input type="text" id="crudItemGrade" value="YL10.2"></div>
+        <div class="form-group"><label>Dia (mm)</label><input type="number" step="0.1" id="crudItemDia" value="10.3"></div>
+        <div class="form-group"><label>OAL (mm)</label><input type="number" id="crudItemOal" value="89"></div>
+        <div class="form-group">
+          <label>Coating</label>
+          <select id="crudItemCoat">
+            <option value="Uncoated">Uncoated</option>
+            <option value="Alcrona">Alcrona</option>
+          </select>
+        </div>
+        <div class="form-group"><label>X-Factor</label><input type="number" step="0.05" id="crudItemX" value="1.35"></div>
+        <div class="form-group"><label>Fixed Price (0=Auto)</label><input type="number" id="crudItemPrice" placeholder="0"></div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <button class="btn btn-primary" onclick="crudSaveItem()">Save Item</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-tbl">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Spec</th>
+              <th>Description</th>
+              <th>HSN</th>
+              <th>Grade</th>
+              <th class="num">Dia</th>
+              <th class="num">OAL</th>
+              <th>Coating</th>
+              <th class="num">X</th>
+              <th class="num">Price</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="masterItemsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- RM RATES CRUD -->
+      <div class="card">
+        <div class="card-title"><span>Raw Material 330mm Rates</span></div>
+        <div class="grid-4" style="margin-bottom:12px;">
+          <div class="form-group"><label>Grade</label><input type="text" id="crudRmGrade" placeholder="YL10.2"></div>
+          <div class="form-group"><label>Dia (mm)</label><input type="number" step="0.1" id="crudRmDia" placeholder="10.3"></div>
+          <div class="form-group"><label>330mm Rate</label><input type="number" id="crudRmRate" placeholder="7300"></div>
+          <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="crudSaveRmRate()">Save RM</button></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-tbl">
+            <thead><tr><th>Grade</th><th class="num">Dia</th><th class="num">330mm Rate</th><th>Actions</th></tr></thead>
+            <tbody id="masterRmBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- COATING RATES CRUD -->
+      <div class="card">
+        <div class="card-title"><span>Coating Rates</span></div>
+        <div class="grid-4" style="margin-bottom:12px;">
+          <div class="form-group"><label>Coating</label><input type="text" id="crudCoatName" placeholder="Alcrona"></div>
+          <div class="form-group"><label>Dia (mm)</label><input type="number" step="0.1" id="crudCoatDia" placeholder="8.3"></div>
+          <div class="form-group"><label>Cost</label><input type="number" id="crudCoatCost" placeholder="83"></div>
+          <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="crudSaveCoatRate()">Save Coat</button></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-tbl">
+            <thead><tr><th>Coating</th><th class="num">Dia</th><th class="num">Cost</th><th>Actions</th></tr></thead>
+            <tbody id="masterCoatBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUSTOMERS CRUD -->
+    <div class="card">
+      <div class="card-title"><span>Master Customers</span></div>
+      <div class="grid-5" style="margin-bottom:12px;">
+        <div class="form-group"><label>Customer Name *</label><input type="text" id="crudCustName"></div>
+        <div class="form-group"><label>Contact Person</label><input type="text" id="crudCustContact"></div>
+        <div class="form-group"><label>Address</label><input type="text" id="crudCustAddress"></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="crudCustPhone"></div>
+        <div class="form-group"><label>GSTIN</label><input type="text" id="crudCustGstin"></div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <button class="btn btn-primary" onclick="crudSaveCustomer()">Save Customer</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-tbl">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Contact</th>
+              <th>Address</th>
+              <th>Phone</th>
+              <th>GSTIN</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="masterCustBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- BACKUP & RESTORE -->
+    <div class="card">
+      <div class="card-title">
+        <span>Data Backup &amp; Restore</span>
+        <span id="configStatus" style="font-size:12px; font-weight:600; color:#475569;">Checking status...</span>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+        <div style="font-size:13px; color:#475569;">All customers, items, rates, and quotations are auto-saved on this PC. Export a backup copy to store in another folder, USB drive, or PC.</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline" id="btnOpenJson" onclick="openMasterConfigFile()">Import Backup JSON</button>
+          <button class="btn btn-primary" id="btnLinkJson" onclick="linkMasterConfigFile()">Export Backup JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- A4 PRINT AREA -->
+<div id="printArea">
+  <div class="q-header">
+    <img src="logo.png" alt="TruCut Logo" class="q-logo-img">
+    <div class="q-company">
+      <h1 id="pCompName">TruCut Precision Tools Pvt Ltd.,</h1>
+      <p id="pCompAddr"></p>
+      <p id="pCompContact"></p>
+    </div>
+  </div>
+
+  <div class="q-title">QUOTATION</div>
+
+  <div class="q-meta-grid">
+    <div class="q-to">
+      <b>To,</b><br>
+      <b id="pCustName"></b><br>
+      <span id="pCustContact"></span><br>
+      <span id="pCustAddress"></span><br>
+      <span id="pCustPhone"></span><br>
+      <span id="pCustGstin"></span>
+    </div>
+    <div class="q-details">
+      <b>Quotation No:</b> <span id="pQuoteNo"></span><br>
+      <b>Date:</b> <span id="pQuoteDate"></span><br>
+      <b>Valid Until:</b> <span id="pValidUntil"></span><br>
+      <b>Dispatch Mode:</b> <span id="pDispatch"></span><br>
+      <b>Payment Terms:</b> <span id="pPayment"></span><br>
+      <b>Delivery Period:</b> <span id="pDelivery"></span>
+    </div>
+  </div>
+
+  <div class="q-enquiry">
+    <table>
+      <tr><td><b>Enquiry Ref:</b></td><td id="pEnqRef"></td><td><b>Enquiry Date:</b></td><td id="pEnqDate"></td></tr>
+    </table>
+  </div>
+
+  <table class="q-table">
+    <thead>
+      <tr>
+        <th style="width:5%;">Sl.</th>
+        <th style="width:41%;">Item Specification &amp; Description</th>
+        <th style="width:10%;">HSN</th>
+        <th style="width:7%;">Qty</th>
+        <th style="width:12%;">Unit Price</th>
+        <th style="width:12%;">Disc. Price</th>
+        <th style="width:13%;">Total (Rs.)</th>
+      </tr>
+    </thead>
+    <tbody id="pItemsBody"></tbody>
+  </table>
+
+  <div class="q-totals-wrap">
+    <table class="q-tot-box">
+      <tr><td>Product Total</td><td class="num" id="pProductTotal"></td></tr>
+    </table>
+  </div>
+
+  <div class="q-grand-bar">
+    <span>GRAND TOTAL (Excluding GST)</span>
+    <span id="pGrandTotal"></span>
+  </div>
+
+  <div class="q-words">
+    <b>Amount in Words:</b> <span id="pAmountWords"></span>
+  </div>
+
+  <div class="q-terms">
+    <b>Terms &amp; Conditions:</b><br>
+    1. GST 18% Extra as applicable.<br>
+    2. Freight &amp; Packing extra as actual.<br>
+    3. Subject to Chennai Jurisdiction.
+  </div>
+
+  <div class="q-sign">
+    For TruCut Precision Tools Pvt Ltd.,<br><br><br>
+    Authorised Signatory
+  </div>
+
+  <div class="q-footer">
+    Thank you for your business!
+  </div>
+</div>
+
+<!-- RICH UI TOASTS & CONFIRM DIALOG -->
+<div id="toastContainer" class="no-print" aria-live="polite"></div>
+<div id="confirmOverlay" class="no-print" role="dialog" aria-modal="true" hidden>
+  <div class="ui-modal">
+    <div class="ui-modal-head">
+      <div class="ui-modal-badge" id="confirmBadge">!</div>
+      <h3 class="ui-modal-title" id="confirmTitle">Confirm Action</h3>
+    </div>
+    <div class="ui-modal-body" id="confirmMessage"></div>
+    <div class="ui-modal-foot">
+      <button type="button" class="btn btn-outline" id="confirmCancelBtn">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirmOkBtn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
