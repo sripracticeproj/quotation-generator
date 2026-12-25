@@ -20,6 +20,15 @@ async function initApp() {
       const health = await healthRes.json();
       if (health && health.ok) {
         SERVER_MODE = true;
+        if (health.trial && health.trial.enabled) {
+          const badge = document.getElementById("trialBadge");
+          if (badge) {
+            const daysLeft = Number(health.trial.daysRemaining || 0);
+            const unit = daysLeft === 1 ? "day" : "days";
+            badge.textContent = `TRIAL • ${daysLeft} ${unit} left`;
+            badge.style.display = "inline-block";
+          }
+        }
       }
     }
   } catch (err) {

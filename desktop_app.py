@@ -88,7 +88,7 @@ def ensure_data_files() -> None:
             write_json_atomic(QUOTES_PATH, [])
 
 
-def create_flask_app() -> Flask:
+def create_flask_app(trial_status=None) -> Flask:
     app = Flask(__name__)
 
     @app.after_request
@@ -110,7 +110,10 @@ def create_flask_app() -> Flask:
 
     @app.route("/api/health", methods=["GET"])
     def api_health():
-        return jsonify({"ok": True, "mode": "desktop", "dataDir": DATA_DIR})
+        payload = {"ok": True, "mode": "desktop", "dataDir": DATA_DIR}
+        if trial_status is not None:
+            payload["trial"] = trial_status.to_api_dict()
+        return jsonify(payload)
 
     @app.route("/api/config", methods=["GET"])
     def api_get_config():
@@ -243,19 +246,37 @@ class DesktopApi:
             return {"ok": False, "error": str(exc)}
 
 
-def main() -> None:
+def main(trial_enabled: bool = False, trial_days: int = 15) -> None:
     parser = argparse.ArgumentParser(description="TruQuote Desktop Application")
     parser.add_argument("--server-only", action="store_true", help="Run local server without GUI window")
     parser.add_argument("--port", type=int, default=0, help="Port to bind (0 = automatic free port)")
     args = parser.parse_args()
 
+    trial_status = None
+    if trial_enabled:
+        from trial_manager import TrialError, show_native_error, verify_trial_access
+
+        try:
+            trial_status = verify_trial_access(trial_days=trial_days)
+        except TrialError as exc:
+            show_native_error(exc.title, exc.message)
+            sys.exit(1)
+        except Exception as exc:
+            show_native_error(
+                "TruQuote Trial - Verification Error",
+                f"Unable to verify trial license.\n\nPlease connect to the internet and try again.\n({exc})",
+            )
+            sys.exit(1)
+
     ensure_data_files()
-    flask_app = create_flask_app()
+    flask_app = create_flask_app(trial_status=trial_status)
     server = make_server("127.0.0.1", args.port, flask_app, threaded=True)
     port = server.server_port
 
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
+
+    watchdog_stop = threading.Event()
 
     url = f"http://127.0.0.1:{port}/index.html"
     if args.server_only:
@@ -265,6 +286,7 @@ def main() -> None:
         except KeyboardInterrupt:
             pass
         finally:
+            watchdog_stop.set()
             server.shutdown()
         return
 
@@ -279,9 +301,14 @@ def main() -> None:
     webview_storage = os.path.join(DATA_DIR, ".webview_cache")
     os.makedirs(webview_storage, exist_ok=True)
 
+    window_title = "TruQuote"
+    if trial_status is not None:
+        day_label = "day" if trial_status.days_remaining == 1 else "days"
+        window_title = f"TruQuote (Trial - {trial_status.days_remaining} {day_label} remaining)"
+
     api = DesktopApi()
     window = webview.create_window(
-        "TruQuote",
+        window_title,
         url,
         js_api=api,
         width=1380,
@@ -292,6 +319,28 @@ def main() -> None:
         confirm_close=False,
     )
     api.window = window
+
+    if trial_enabled:
+        from trial_manager import show_native_error, start_trial_watchdog
+
+        def _on_watchdog_failure(exc) -> None:
+            try:
+                server.shutdown()
+            except Exception:
+                pass
+            show_native_error(exc.title, exc.message)
+            try:
+                window.destroy()
+            except Exception:
+                pass
+            os._exit(1)
+
+        start_trial_watchdog(
+            trial_days=trial_days,
+            on_failure=_on_watchdog_failure,
+            stop_event=watchdog_stop,
+        )
+
     try:
         webview.start(
             gui="edgechromium",
@@ -300,6 +349,7 @@ def main() -> None:
             icon=icon_path,
         )
     finally:
+        watchdog_stop.set()
         server.shutdown()
 
 
