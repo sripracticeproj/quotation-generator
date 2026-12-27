@@ -2,6 +2,7 @@ dist/
 build/
 .webview/
 .webview_cache/
+.webview_cache_trial/
 __pycache__/
 *.py[cod]
 

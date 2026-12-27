@@ -1,4 +1,5 @@
 import base64
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -17,7 +18,7 @@ from cryptography.fernet import Fernet, InvalidToken
 import requests
 
 APP_ID = "TruQuote-Trial-v1"
-DEFAULT_TRIAL_DAYS = 15
+DEFAULT_TRIAL_DAYS = 21
 # Minimum plausible UTC timestamp (2026-01-01 00:00:00 UTC) to reject malformed dates
 MIN_VALID_UTC_TIMESTAMP = 1767225600
 # Allow minor clock skew across Google anycast edge nodes (5 minutes)
@@ -51,7 +52,7 @@ class NetworkRequiredError(TrialError):
 
 
 class TrialExpiredError(TrialError):
-    """Raised when the 15-day trial window has elapsed."""
+    """Raised when the trial window has elapsed."""
 
 
 class TrialTamperedError(TrialError):
@@ -113,42 +114,53 @@ def _parse_http_date_header(date_value: str) -> int:
     return ts
 
 
-def fetch_google_utc_timestamp(timeout: float = 6.0) -> int:
+def fetch_google_utc_timestamp(timeout: float = 3.5) -> int:
     """Fetch authoritative UTC timestamp from Google HTTPS endpoints.
 
-    Uses TLS certificate verification (verify=True), no-cache headers, and
-    rejects redirects (e.g., captive portals) so local clock changes or simple
-    network interception cannot spoof the time.
+    Queries Google endpoints concurrently with TLS certificate verification
+    (verify=True), no-cache headers, and redirect rejection so local clock
+    changes or simple network interception cannot spoof the time without
+    blocking startup when one endpoint is unreachable.
     """
     headers = {
         "Cache-Control": "no-cache, no-store, max-age=0",
         "Pragma": "no-cache",
         "User-Agent": "TruQuote-LicenseCheck/1.0",
     }
-    last_err: Optional[Exception] = None
+    req_timeout = (min(2.5, timeout), timeout) if isinstance(timeout, (int, float)) else timeout
 
-    with requests.Session() as session:
-        # Respect explicit proxy settings if user has corporate proxy, but never skip TLS verify.
-        for url, expected_statuses in GOOGLE_TIME_ENDPOINTS:
+    def _query_one(url: str, expected_statuses: tuple[int, ...]) -> int:
+        with requests.Session() as session:
+            resp = session.get(
+                url,
+                headers=headers,
+                timeout=req_timeout,
+                allow_redirects=False,
+                stream=True,
+                verify=True,
+            )
             try:
-                resp = session.get(
-                    url,
-                    headers=headers,
-                    timeout=timeout,
-                    allow_redirects=False,
-                    stream=True,
-                    verify=True,
-                )
-                try:
-                    if resp.status_code not in expected_statuses:
-                        raise ValueError(f"Unexpected HTTP {resp.status_code} from {url}")
-                    date_header = resp.headers.get("Date", "")
-                    return _parse_http_date_header(date_header)
-                finally:
-                    resp.close()
+                if resp.status_code not in expected_statuses:
+                    raise ValueError(f"Unexpected HTTP {resp.status_code} from {url}")
+                date_header = resp.headers.get("Date", "")
+                return _parse_http_date_header(date_header)
+            finally:
+                resp.close()
+
+    last_err: Optional[Exception] = None
+    executor = ThreadPoolExecutor(max_workers=len(GOOGLE_TIME_ENDPOINTS))
+    try:
+        futures = [
+            executor.submit(_query_one, url, expected_statuses)
+            for url, expected_statuses in GOOGLE_TIME_ENDPOINTS
+        ]
+        for fut in as_completed(futures):
+            try:
+                return fut.result()
             except Exception as exc:
                 last_err = exc
-                continue
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
 
     raise NetworkRequiredError(
         "TruQuote Trial - Internet Connection Required",
@@ -322,7 +334,7 @@ def verify_trial_access(
     use_registry: bool = True,
     machine_fingerprint: Optional[bytes] = None,
 ) -> TrialStatus:
-    """Verify internet connectivity, trusted Google UTC time, and 15-day trial window.
+    """Verify internet connectivity, trusted Google UTC time, and trial window.
 
     Raises TrialError subclasses if offline, tampered, or expired.
     """
@@ -338,6 +350,9 @@ def verify_trial_access(
             tok = _read_file_token(path)
             if tok is not None:
                 raw_tokens.append(tok)
+        except PermissionError:
+            # Transient AV lock or restricted directory; rely on remaining stores.
+            continue
         except OSError:
             # Treat unreadable/corrupted file as tampered token candidate
             raw_tokens.append("__CORRUPT__")

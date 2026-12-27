@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import threading
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.serving import make_server
@@ -41,6 +42,20 @@ def get_data_dir() -> str:
     return fallback
 
 
+def get_webview_storage_dir(trial_enabled: bool = False) -> str:
+    """Keep WebView2 UserDataFolder out of OneDrive-synced or shared EXE folders."""
+    folder_name = "webview_cache_trial" if trial_enabled else "webview_cache"
+    candidates = []
+    local_app = os.environ.get("LOCALAPPDATA")
+    if local_app:
+        candidates.append(os.path.join(local_app, "TruQuote", folder_name))
+    candidates.append(os.path.join(DATA_DIR, f".{folder_name}"))
+    for path in candidates:
+        if is_dir_writable(path):
+            return path
+    fallback = os.path.join(tempfile.gettempdir(), "TruQuote", folder_name)
+    os.makedirs(fallback, exist_ok=True)
+    return fallback
 BUNDLE_DIR = get_bundle_dir()
 DATA_DIR = get_data_dir()
 CONFIG_PATH = os.path.join(DATA_DIR, "master_config.json")
@@ -197,17 +212,26 @@ def create_flask_app(trial_status=None) -> Flask:
 
 class DesktopApi:
     def __init__(self) -> None:
-        self.window = None
+        self._window = None
+
+    def toggle_fullscreen(self) -> dict:
+        if not self._window:
+            return {"ok": False, "error": "Window not ready"}
+        try:
+            self._window.toggle_fullscreen()
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def save_file(self, default_name: str, content: str, file_type_label: str = "All Files (*.*)") -> dict:
-        if not self.window:
+        if not self._window:
             return {"ok": False, "error": "Window not ready"}
         import webview
 
         docs_dir = os.path.join(os.path.expanduser("~"), "Documents")
         start_dir = docs_dir if os.path.isdir(docs_dir) else DATA_DIR
         try:
-            result = self.window.create_file_dialog(
+            result = self._window.create_file_dialog(
                 webview.FileDialog.SAVE,
                 directory=start_dir,
                 save_filename=default_name,
@@ -223,14 +247,14 @@ class DesktopApi:
             return {"ok": False, "error": str(exc)}
 
     def open_file(self, file_type_label: str = "JSON Files (*.json)") -> dict:
-        if not self.window:
+        if not self._window:
             return {"ok": False, "error": "Window not ready"}
         import webview
 
         docs_dir = os.path.join(os.path.expanduser("~"), "Documents")
         start_dir = docs_dir if os.path.isdir(docs_dir) else DATA_DIR
         try:
-            result = self.window.create_file_dialog(
+            result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,
                 directory=start_dir,
                 allow_multiple=False,
@@ -246,18 +270,21 @@ class DesktopApi:
             return {"ok": False, "error": str(exc)}
 
 
-def main(trial_enabled: bool = False, trial_days: int = 15) -> None:
+def main(trial_enabled: bool = False, trial_days: int | None = None) -> None:
     parser = argparse.ArgumentParser(description="TruQuote Desktop Application")
     parser.add_argument("--server-only", action="store_true", help="Run local server without GUI window")
     parser.add_argument("--port", type=int, default=0, help="Port to bind (0 = automatic free port)")
     args = parser.parse_args()
 
     trial_status = None
+    effective_trial_days = trial_days
     if trial_enabled:
-        from trial_manager import TrialError, show_native_error, verify_trial_access
+        from trial_manager import DEFAULT_TRIAL_DAYS, TrialError, show_native_error, verify_trial_access
 
+        if effective_trial_days is None:
+            effective_trial_days = DEFAULT_TRIAL_DAYS
         try:
-            trial_status = verify_trial_access(trial_days=trial_days)
+            trial_status = verify_trial_access(trial_days=effective_trial_days)
         except TrialError as exc:
             show_native_error(exc.title, exc.message)
             sys.exit(1)
@@ -298,8 +325,26 @@ def main(trial_enabled: bool = False, trial_days: int = 15) -> None:
     if not os.path.exists(icon_path):
         icon_path = None
 
-    webview_storage = os.path.join(DATA_DIR, ".webview_cache")
-    os.makedirs(webview_storage, exist_ok=True)
+    webview_storage = get_webview_storage_dir(trial_enabled=trial_enabled)
+
+    # Set DPI awareness before reading screen bounds so restored window size fits any resolution.
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+    init_width, init_height = 1160, 700
+    try:
+        screens = webview.screens
+        if screens:
+            scr = screens[0]
+            init_width = min(1280, max(760, int(scr.width * 0.88)))
+            init_height = min(780, max(540, int(scr.height * 0.88)))
+    except Exception:
+        pass
 
     window_title = "TruQuote"
     if trial_status is not None:
@@ -311,32 +356,34 @@ def main(trial_enabled: bool = False, trial_days: int = 15) -> None:
         window_title,
         url,
         js_api=api,
-        width=1380,
-        height=860,
-        min_size=(1024, 680),
+        width=init_width,
+        height=init_height,
+        min_size=(640, 480),
+        maximized=True,
+        resizable=True,
         text_select=True,
         zoomable=True,
         confirm_close=False,
     )
-    api.window = window
+    api._window = window
 
     if trial_enabled:
         from trial_manager import show_native_error, start_trial_watchdog
 
         def _on_watchdog_failure(exc) -> None:
             try:
+                window.destroy()
+            except Exception:
+                pass
+            try:
                 server.shutdown()
             except Exception:
                 pass
             show_native_error(exc.title, exc.message)
-            try:
-                window.destroy()
-            except Exception:
-                pass
             os._exit(1)
 
         start_trial_watchdog(
-            trial_days=trial_days,
+            trial_days=effective_trial_days,
             on_failure=_on_watchdog_failure,
             stop_event=watchdog_stop,
         )

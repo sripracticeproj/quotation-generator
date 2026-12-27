@@ -112,48 +112,86 @@ function setStatus(msg) {
 // 2. INDEXEDDB HELPERS
 function openIndexedDB() {
   return new Promise((resolve) => {
-    const req = indexedDB.open("TruCutEnterpriseDB_v2", 1);
-    req.onupgradeneeded = (e) => {
-      db = e.target.result;
-      if (!db.objectStoreNames.contains("config")) db.createObjectStore("config", { keyPath: "key" });
-      if (!db.objectStoreNames.contains("quotations")) db.createObjectStore("quotations", { keyPath: "quoteNo" });
+    let settled = false;
+    const done = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
     };
-    req.onsuccess = (e) => {
-      db = e.target.result;
-      resolve();
-    };
+    const timer = setTimeout(done, 1500);
+    try {
+      const req = indexedDB.open("TruCutEnterpriseDB_v2", 1);
+      req.onupgradeneeded = (e) => {
+        db = e.target.result;
+        if (!db.objectStoreNames.contains("config")) db.createObjectStore("config", { keyPath: "key" });
+        if (!db.objectStoreNames.contains("quotations")) db.createObjectStore("quotations", { keyPath: "quoteNo" });
+      };
+      req.onsuccess = (e) => {
+        db = e.target.result;
+        clearTimeout(timer);
+        done();
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        done();
+      };
+      req.onblocked = () => {
+        clearTimeout(timer);
+        done();
+      };
+    } catch (err) {
+      clearTimeout(timer);
+      done();
+    }
   });
 }
 
 function dbGet(store, key) {
+  if (!db) return Promise.resolve(null);
   return new Promise((res) => {
-    const tx = db.transaction(store, "readonly");
-    const r = tx.objectStore(store).get(key);
-    r.onsuccess = () => res(r.result);
+    try {
+      const tx = db.transaction(store, "readonly");
+      const r = tx.objectStore(store).get(key);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch (e) { res(null); }
   });
 }
 
 function dbPut(store, obj) {
+  if (!db) return Promise.resolve();
   return new Promise((res) => {
-    const tx = db.transaction(store, "readwrite");
-    tx.objectStore(store).put(obj);
-    tx.oncomplete = () => res();
+    try {
+      const tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).put(obj);
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+    } catch (e) { res(); }
   });
 }
 
 function dbGetAll(store) {
+  if (!db) return Promise.resolve([]);
   return new Promise((res) => {
-    const tx = db.transaction(store, "readonly");
-    const r = tx.objectStore(store).getAll();
-    r.onsuccess = () => res(r.result || []);
+    try {
+      const tx = db.transaction(store, "readonly");
+      const r = tx.objectStore(store).getAll();
+      r.onsuccess = () => res(r.result || []);
+      r.onerror = () => res([]);
+    } catch (e) { res([]); }
   });
 }
 
 function dbDelete(store, key) {
+  if (!db) return Promise.resolve();
   return new Promise((res) => {
-    const tx = db.transaction(store, "readwrite");
-    tx.objectStore(store).delete(key);
-    tx.oncomplete = () => res();
+    try {
+      const tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+    } catch (e) { res(); }
   });
 }
 
@@ -1188,4 +1226,10 @@ coatingRates: [
 ]
 };
 }
+window.addEventListener("keydown", (e) => {
+  if (e.key === "F11" && window.pywebview && window.pywebview.api && window.pywebview.api.toggle_fullscreen) {
+    e.preventDefault();
+    window.pywebview.api.toggle_fullscreen();
+  }
+});
 window.onload = initApp;
